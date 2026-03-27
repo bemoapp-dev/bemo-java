@@ -1,0 +1,2445 @@
+openapi: 3.1.0
+info:
+  contact:
+    name: Bemo
+    url: https://bemo.dev
+  description: |
+    Social media scheduling and publishing API. Connect social accounts, create posts,
+    schedule publishing across Twitter, Instagram, Facebook, TikTok, and LinkedIn from a single API.
+
+    **Base URL:** `https://api.bemo.dev`
+  license:
+    name: MIT
+  title: Bemo API
+  version: 1.0.0
+servers:
+- description: Production
+  url: https://api.bemo.dev
+- description: Local development
+  url: http://localhost:8787
+tags:
+- description: Health checks and API info
+  name: General
+- description: "User authentication (signup, login, token refresh)"
+  name: Auth
+- description: Manage connected accounts (containers that group social accounts)
+  name: Connected Accounts
+- description: View and disconnect OAuth-linked social media accounts
+  name: Social Accounts
+- description: OAuth flows to connect social media platforms
+  name: Connect
+- description: "Create, schedule, update, and publish social media posts"
+  name: Posts
+- description: Upload images and videos for use in posts
+  name: Media
+- description: Manage API keys for programmatic access
+  name: API Keys
+- description: Subscribe to events via webhook delivery
+  name: Webhooks
+paths:
+  /:
+    get:
+      description: "Returns API name, version, and status."
+      operationId: getRoot
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/getRoot_200_response"
+          description: API info
+      summary: API info
+      tags:
+      - General
+      x-accepts:
+      - application/json
+  /health:
+    get:
+      description: Simple health check endpoint.
+      operationId: getHealth
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/getHealth_200_response"
+          description: Healthy
+      summary: Health check
+      tags:
+      - General
+      x-accepts:
+      - application/json
+  /v1/auth/signup:
+    post:
+      description: Create a new user account with email and password.
+      operationId: signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/signup_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/signup_201_response"
+          description: Account created
+        "400":
+          $ref: "#/components/responses/ValidationError"
+      summary: Sign up
+      tags:
+      - Auth
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/auth/login:
+    post:
+      description: Authenticate with email and password. Returns a session with access
+        and refresh tokens.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/login_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/signup_201_response"
+          description: Authenticated
+        "401":
+          content:
+            application/json:
+              example:
+                error: Invalid credentials
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Invalid credentials
+      summary: Log in
+      tags:
+      - Auth
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/auth/refresh:
+    post:
+      description: Exchange a refresh token for a new session. Use this when the access
+        token expires.
+      operationId: refreshToken
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/refreshToken_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/refreshToken_200_response"
+          description: Token refreshed
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+      summary: Refresh token
+      tags:
+      - Auth
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/connected-accounts:
+    get:
+      description: Returns a paginated list of connected accounts for the authenticated
+        user.
+      operationId: listConnectedAccounts
+      parameters:
+      - $ref: "#/components/parameters/PageParam"
+      - $ref: "#/components/parameters/LimitParam"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/listConnectedAccounts_200_response"
+          description: Paginated list of connected accounts
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: List connected accounts
+      tags:
+      - Connected Accounts
+      x-accepts:
+      - application/json
+    post:
+      description: |
+        Create a new connected account. Connected accounts are containers that group
+        social accounts together. The `external_id` must be unique per user.
+      operationId: createConnectedAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/createConnectedAccount_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createConnectedAccount_201_response"
+          description: Connected account created
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          content:
+            application/json:
+              example:
+                error: Connected account with this external_id already exists
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Duplicate external_id
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Create connected account
+      tags:
+      - Connected Accounts
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/connected-accounts/{id}:
+    delete:
+      description: Delete a connected account and deactivate all its social accounts.
+      operationId: deleteConnectedAccount
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/deleteConnectedAccount_200_response"
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Delete connected account
+      tags:
+      - Connected Accounts
+      x-accepts:
+      - application/json
+    get:
+      description: Returns a single connected account with its linked social accounts.
+      operationId: getConnectedAccount
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/getConnectedAccount_200_response"
+          description: Connected account with social accounts
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Get connected account
+      tags:
+      - Connected Accounts
+      x-accepts:
+      - application/json
+    parameters:
+    - explode: false
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+      style: simple
+    put:
+      description: Update the label or metadata of a connected account.
+      operationId: updateConnectedAccount
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updateConnectedAccount_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createConnectedAccount_201_response"
+          description: Updated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Update connected account
+      tags:
+      - Connected Accounts
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/social-accounts:
+    get:
+      description: Returns all active social accounts. Optionally filter by connected
+        account.
+      operationId: listSocialAccounts
+      parameters:
+      - description: Filter by connected account ID
+        explode: true
+        in: query
+        name: connected_account_id
+        required: false
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/listSocialAccounts_200_response"
+          description: List of active social accounts
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: List social accounts
+      tags:
+      - Social Accounts
+      x-accepts:
+      - application/json
+  /v1/social-accounts/{id}:
+    delete:
+      description: Soft-deletes a social account by setting it as inactive. The account
+        can no longer be used for publishing.
+      operationId: disconnectSocialAccount
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/disconnectSocialAccount_200_response"
+          description: Disconnected
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Disconnect social account
+      tags:
+      - Social Accounts
+      x-accepts:
+      - application/json
+    parameters:
+    - explode: false
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+      style: simple
+  /v1/connect/twitter:
+    get:
+      description: |
+        Initiates the Twitter OAuth 2.0 PKCE flow. Returns an authorization URL to redirect
+        the user to Twitter for authentication. Requires a connected account to link the
+        Twitter account to.
+
+        **Scopes requested:** `tweet.read tweet.write users.read offline.access media.write`
+      operationId: connectTwitter
+      parameters:
+      - description: Connected account to link this Twitter account to
+        explode: true
+        in: query
+        name: connected_account_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/connectTwitter_200_response"
+          description: Authorization URL
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Connect Twitter/X
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/twitter/callback:
+    get:
+      description: |
+        Handles the OAuth callback from Twitter. Exchanges the authorization code for tokens,
+        fetches the user profile, and saves the social account. Redirects to the dashboard on
+        completion.
+
+        **This endpoint is called by Twitter, not by your application directly.**
+      operationId: twitterCallback
+      parameters:
+      - explode: true
+        in: query
+        name: code
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: state
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: error
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "302":
+          description: Redirects to dashboard with success or error query params
+      summary: Twitter OAuth callback
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/instagram:
+    get:
+      description: |
+        Initiates the Instagram OAuth flow via Facebook. Returns an authorization URL.
+        The user must have an Instagram Business or Creator account linked to a Facebook Page.
+
+        **Scopes requested:** `instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,pages_read_engagement,business_management`
+      operationId: connectInstagram
+      parameters:
+      - explode: true
+        in: query
+        name: connected_account_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/connectInstagram_200_response"
+          description: Authorization URL
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Connect Instagram
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/instagram/callback:
+    get:
+      description: |
+        Handles the OAuth callback from Instagram/Facebook. Exchanges the code for a long-lived
+        token (60 days), finds the user's Instagram Business Account, and saves it.
+
+        **This endpoint is called by Facebook, not by your application directly.**
+      operationId: instagramCallback
+      parameters:
+      - explode: true
+        in: query
+        name: code
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: state
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: error
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "302":
+          description: Redirects to dashboard
+      summary: Instagram OAuth callback
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/facebook:
+    get:
+      description: |
+        Initiates the Facebook OAuth flow. Returns an authorization URL. Connects a Facebook Page
+        (not personal profile) for publishing.
+
+        **Scopes requested:** `pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata,business_management`
+      operationId: connectFacebook
+      parameters:
+      - explode: true
+        in: query
+        name: connected_account_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/connectInstagram_200_response"
+          description: Authorization URL
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Connect Facebook
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/facebook/callback:
+    get:
+      description: |
+        Handles the OAuth callback from Facebook. Exchanges for a long-lived user token,
+        fetches the user's Pages, and saves the first page with its page-level access token.
+
+        **This endpoint is called by Facebook, not by your application directly.**
+      operationId: facebookCallback
+      parameters:
+      - explode: true
+        in: query
+        name: code
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: state
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: error
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "302":
+          description: Redirects to dashboard
+      summary: Facebook OAuth callback
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/tiktok:
+    get:
+      description: |
+        Initiates the TikTok OAuth flow. Returns an authorization URL.
+
+        **Scopes requested:** `user.info.basic,video.publish,video.upload`
+      operationId: connectTiktok
+      parameters:
+      - explode: true
+        in: query
+        name: connected_account_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/connectInstagram_200_response"
+          description: Authorization URL
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Connect TikTok
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/tiktok/callback:
+    get:
+      description: |
+        Handles the OAuth callback from TikTok. Exchanges the code for tokens,
+        fetches the user profile, and saves the social account.
+
+        **This endpoint is called by TikTok, not by your application directly.**
+      operationId: tiktokCallback
+      parameters:
+      - explode: true
+        in: query
+        name: code
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: state
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: error
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "302":
+          description: Redirects to dashboard
+      summary: TikTok OAuth callback
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/linkedin:
+    get:
+      description: |
+        Initiates the LinkedIn OAuth 2.0 flow. Returns an authorization URL.
+
+        **Scopes requested:** `openid profile email w_member_social`
+      operationId: connectLinkedin
+      parameters:
+      - explode: true
+        in: query
+        name: connected_account_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/connectInstagram_200_response"
+          description: Authorization URL
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      security:
+      - bearerAuth: []
+      summary: Connect LinkedIn
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/connect/linkedin/callback:
+    get:
+      description: |
+        Handles the OAuth callback from LinkedIn. Exchanges the code for tokens,
+        fetches the user profile via OpenID Connect, and saves the social account.
+
+        **This endpoint is called by LinkedIn, not by your application directly.**
+      operationId: linkedinCallback
+      parameters:
+      - explode: true
+        in: query
+        name: code
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: state
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: error
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "302":
+          description: Redirects to dashboard
+      summary: LinkedIn OAuth callback
+      tags:
+      - Connect
+      x-accepts:
+      - application/json
+  /v1/posts:
+    get:
+      description: "Returns a paginated list of posts, ordered by creation date (newest\
+        \ first). Supports filtering by status and connected account."
+      operationId: listPosts
+      parameters:
+      - $ref: "#/components/parameters/PageParam"
+      - $ref: "#/components/parameters/LimitParam"
+      - description: Filter by post status
+        explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          $ref: "#/components/schemas/PostStatus"
+        style: form
+      - description: Filter by connected account
+        explode: true
+        in: query
+        name: connected_account_id
+        required: false
+        schema:
+          format: uuid
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/listPosts_200_response"
+          description: Paginated list of posts
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: List posts
+      tags:
+      - Posts
+      x-accepts:
+      - application/json
+    post:
+      description: |
+        Create a new post. The post will be saved as a draft unless `scheduledFor` is provided,
+        in which case it will be scheduled for publishing at that time.
+
+        **Platform character limits:**
+        - Twitter: 280 characters
+        - Instagram: 2,200 characters
+        - Facebook: 63,206 characters
+        - TikTok: 2,200 characters
+        - LinkedIn: 3,000 characters
+      operationId: createPost
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/createPost_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createPost_201_response"
+          description: Post created
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Create post
+      tags:
+      - Posts
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/posts/{id}:
+    delete:
+      description: Permanently delete a post.
+      operationId: deletePost
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/deletePost_200_response"
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Delete post
+      tags:
+      - Posts
+      x-accepts:
+      - application/json
+    get:
+      description: Returns a single post with full details including per-platform
+        publishing status.
+      operationId: getPost
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createPost_201_response"
+          description: Post details
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Get post
+      tags:
+      - Posts
+      x-accepts:
+      - application/json
+    parameters:
+    - explode: false
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+      style: simple
+    put:
+      description: |
+        Update a post's content, media, target accounts, or schedule. Only posts
+        in `draft` or `scheduled` status can be updated.
+      operationId: updatePost
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/updatePost_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createPost_201_response"
+          description: Updated
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Post cannot be updated (not in draft/scheduled status) or validation
+            failed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Update post
+      tags:
+      - Posts
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/posts/{id}/publish:
+    parameters:
+    - explode: false
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+      style: simple
+    post:
+      description: |
+        Immediately queue a draft post for publishing. The post must be in `draft` status.
+        Sets the scheduled time to now and enqueues the post for processing.
+      operationId: publishPost
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/publishPost_200_response"
+          description: Queued for publishing
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Post not found or not in draft status
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Publish post now
+      tags:
+      - Posts
+      x-accepts:
+      - application/json
+  /v1/media:
+    post:
+      description: |
+        Upload an image or video file for use in posts. Files are stored on Cloudflare R2
+        and served via CDN.
+
+        **Supported types:** JPEG, PNG, GIF, WebP, MP4, QuickTime
+        **Max file size:** 50 MB
+      operationId: uploadMedia
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/uploadMedia_request"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/uploadMedia_200_response"
+          description: File uploaded
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: "No file provided, unsupported type, or file too large"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Upload media
+      tags:
+      - Media
+      x-content-type: multipart/form-data
+      x-accepts:
+      - application/json
+  /v1/api-keys:
+    get:
+      description: Returns all API keys for the authenticated user. The full key value
+        is never returned (only the prefix).
+      operationId: listApiKeys
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/listApiKeys_200_response"
+          description: List of API keys
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: List API keys
+      tags:
+      - API Keys
+      x-accepts:
+      - application/json
+    post:
+      description: |
+        Create a new API key. The full key is returned **only once** in the response.
+        Store it securely as it cannot be retrieved again.
+
+        Key format: `bemo_` + 40 random alphanumeric characters. Keys are SHA-256 hashed before storage.
+      operationId: createApiKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/createApiKey_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createApiKey_201_response"
+          description: API key created (includes full key)
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Create API key
+      tags:
+      - API Keys
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/api-keys/{id}:
+    delete:
+      description: Revoke (deactivate) an API key. The key will immediately stop working
+        for authentication.
+      operationId: revokeApiKey
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/revokeApiKey_200_response"
+          description: Revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Revoke API key
+      tags:
+      - API Keys
+      x-accepts:
+      - application/json
+    parameters:
+    - explode: false
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+      style: simple
+  /v1/webhooks:
+    get:
+      description: Returns all webhooks for the authenticated user. The signing secret
+        is not included (only shown at creation).
+      operationId: listWebhooks
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/listWebhooks_200_response"
+          description: List of webhooks
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: List webhooks
+      tags:
+      - Webhooks
+      x-accepts:
+      - application/json
+    post:
+      description: |
+        Create a new webhook subscription. The signing secret is returned **only once** in the response.
+        Store it securely to verify webhook signatures.
+
+        **Available events:**
+        - `post.published` - A post was successfully published to all platforms
+        - `post.failed` - A post failed to publish to any platform
+        - `post.partial` - A post published to some platforms but not all
+        - `social_account.connected` - A new social account was connected
+        - `social_account.disconnected` - A social account was disconnected
+        - `social_account.token_refreshed` - A social account's OAuth token was refreshed
+
+        **Webhook delivery:**
+        Payloads are signed with HMAC-SHA256 using your webhook secret. Verify the
+        `X-Bemo-Signature` header to ensure authenticity.
+      operationId: createWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/createWebhook_request"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createWebhook_201_response"
+          description: Webhook created (includes signing secret)
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Create webhook
+      tags:
+      - Webhooks
+      x-content-type: application/json
+      x-accepts:
+      - application/json
+  /v1/webhooks/{id}:
+    delete:
+      description: Permanently delete a webhook. No further events will be delivered
+        to this URL.
+      operationId: deleteWebhook
+      parameters:
+      - explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/deleteWebhook_200_response"
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      security:
+      - bearerAuth: []
+      summary: Delete webhook
+      tags:
+      - Webhooks
+      x-accepts:
+      - application/json
+    parameters:
+    - explode: false
+      in: path
+      name: id
+      required: true
+      schema:
+        format: uuid
+        type: string
+      style: simple
+components:
+  parameters:
+    PageParam:
+      description: Page number (1-based)
+      explode: true
+      in: query
+      name: page
+      required: false
+      schema:
+        default: 1
+        minimum: 1
+        type: integer
+      style: form
+    LimitParam:
+      description: Results per page
+      explode: true
+      in: query
+      name: limit
+      required: false
+      schema:
+        default: 20
+        maximum: 100
+        minimum: 1
+        type: integer
+      style: form
+  responses:
+    Unauthorized:
+      content:
+        application/json:
+          example:
+            error: Unauthorized
+          schema:
+            $ref: "#/components/schemas/Error"
+      description: Missing or invalid authentication token
+    NotFound:
+      content:
+        application/json:
+          example:
+            error: Not found
+          schema:
+            $ref: "#/components/schemas/Error"
+      description: Resource not found
+    RateLimited:
+      content:
+        application/json:
+          example:
+            error: Rate limit exceeded
+          schema:
+            $ref: "#/components/schemas/Error"
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          description: Seconds until the rate limit resets
+          explode: false
+          schema:
+            type: integer
+          style: simple
+        X-RateLimit-Limit:
+          explode: false
+          schema:
+            type: integer
+          style: simple
+        X-RateLimit-Remaining:
+          explode: false
+          schema:
+            type: integer
+          style: simple
+    ValidationError:
+      content:
+        application/json:
+          example:
+            error: "content: Required"
+          schema:
+            $ref: "#/components/schemas/Error"
+      description: Request body validation failed
+  schemas:
+    Platform:
+      enum:
+      - twitter
+      - instagram
+      - facebook
+      - tiktok
+      - linkedin
+      type: string
+    PostStatus:
+      enum:
+      - draft
+      - scheduled
+      - publishing
+      - published
+      - partial
+      - failed
+      type: string
+    PlatformPostStatus:
+      enum:
+      - pending
+      - published
+      - failed
+      type: string
+    MediaType:
+      enum:
+      - image
+      - video
+      - gif
+      type: string
+    Plan:
+      enum:
+      - free
+      - starter
+      - pro
+      - enterprise
+      type: string
+    WebhookEventType:
+      enum:
+      - post.published
+      - post.failed
+      - post.partial
+      - social_account.connected
+      - social_account.disconnected
+      - social_account.token_refreshed
+      type: string
+    ApiKeyScope:
+      enum:
+      - read
+      - write
+      - admin
+      type: string
+    Pagination:
+      example:
+        total: 42
+        pages: 3
+        limit: 20
+        page: 1
+      properties:
+        page:
+          example: 1
+          type: integer
+        limit:
+          example: 20
+          type: integer
+        total:
+          example: 42
+          type: integer
+        pages:
+          example: 3
+          type: integer
+    MediaItem:
+      example:
+        thumbnail: https://openapi-generator.tech
+        type: image
+        url: https://openapi-generator.tech
+      properties:
+        url:
+          description: Public URL of the media file
+          format: uri
+          type: string
+        type:
+          $ref: "#/components/schemas/MediaType"
+        thumbnail:
+          description: Optional thumbnail URL (for videos)
+          format: uri
+          type: string
+      required:
+      - type
+      - url
+    SocialAccountEntry:
+      description: Per-platform publishing status for a post
+      example:
+        socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        error: error
+        platform: twitter
+        platformPostId: platformPostId
+        status: pending
+      properties:
+        socialAccountId:
+          format: uuid
+          type: string
+        platform:
+          $ref: "#/components/schemas/Platform"
+        platformPostId:
+          description: Platform-assigned post ID (set after publishing)
+          type: string
+        status:
+          $ref: "#/components/schemas/PlatformPostStatus"
+        error:
+          description: Error message if publishing failed on this platform
+          type: string
+    Error:
+      example:
+        error: error
+      properties:
+        error:
+          description: Human-readable error message
+          type: string
+      required:
+      - error
+    User:
+      example:
+        name: name
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        plan: free
+        email: email
+      properties:
+        id:
+          format: uuid
+          type: string
+        email:
+          format: email
+          type: string
+        name:
+          type: string
+        plan:
+          $ref: "#/components/schemas/Plan"
+        created_at:
+          format: date-time
+          type: string
+    Session:
+      example:
+        access_token: access_token
+        refresh_token: refresh_token
+        token_type: bearer
+        expires_in: 0
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+        token_type:
+          example: bearer
+          type: string
+    ConnectedAccount:
+      example:
+        metadata:
+          key: ""
+        updated_at: 2000-01-23T04:56:07.000+00:00
+        created_at: 2000-01-23T04:56:07.000+00:00
+        external_id: external_id
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        label: label
+      properties:
+        id:
+          format: uuid
+          type: string
+        external_id:
+          description: Your unique identifier for this connected account
+          type: string
+        label:
+          type: string
+        metadata:
+          additionalProperties: true
+          type: object
+        created_at:
+          format: date-time
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+    ConnectedAccountWithSocials:
+      allOf:
+      - $ref: "#/components/schemas/ConnectedAccount"
+      - properties:
+          social_accounts:
+            items:
+              $ref: "#/components/schemas/SocialAccount"
+            type: array
+      example:
+        social_accounts:
+        - is_active: true
+          avatar_url: https://openapi-generator.tech
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          display_name: display_name
+          platform: twitter
+          platform_user_id: platform_user_id
+          username: username
+        - is_active: true
+          avatar_url: https://openapi-generator.tech
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          display_name: display_name
+          platform: twitter
+          platform_user_id: platform_user_id
+          username: username
+        metadata:
+          key: ""
+        updated_at: 2000-01-23T04:56:07.000+00:00
+        created_at: 2000-01-23T04:56:07.000+00:00
+        external_id: external_id
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        label: label
+    SocialAccount:
+      example:
+        is_active: true
+        avatar_url: https://openapi-generator.tech
+        connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        display_name: display_name
+        platform: twitter
+        platform_user_id: platform_user_id
+        username: username
+      properties:
+        id:
+          format: uuid
+          type: string
+        connected_account_id:
+          format: uuid
+          type: string
+        platform:
+          $ref: "#/components/schemas/Platform"
+        platform_user_id:
+          type: string
+        username:
+          type: string
+        display_name:
+          type: string
+        avatar_url:
+          format: uri
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          format: date-time
+          type: string
+    Post:
+      example:
+        media_items:
+        - thumbnail: https://openapi-generator.tech
+          type: image
+          url: https://openapi-generator.tech
+        - thumbnail: https://openapi-generator.tech
+          type: image
+          url: https://openapi-generator.tech
+        metadata:
+          key: ""
+        publish_attempts: 0
+        scheduled_for: 2000-01-23T04:56:07.000+00:00
+        created_at: 2000-01-23T04:56:07.000+00:00
+        content: content
+        social_accounts:
+        - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          error: error
+          platform: twitter
+          platformPostId: platformPostId
+          status: pending
+        - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          error: error
+          platform: twitter
+          platformPostId: platformPostId
+          status: pending
+        updated_at: 2000-01-23T04:56:07.000+00:00
+        user_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        last_error: last_error
+        published_at: 2000-01-23T04:56:07.000+00:00
+        status: draft
+      properties:
+        id:
+          format: uuid
+          type: string
+        user_id:
+          format: uuid
+          type: string
+        connected_account_id:
+          format: uuid
+          type: string
+        content:
+          description: "Post text content (max 63,206 characters)"
+          type: string
+        media_items:
+          items:
+            $ref: "#/components/schemas/MediaItem"
+          type: array
+        social_accounts:
+          items:
+            $ref: "#/components/schemas/SocialAccountEntry"
+          type: array
+        status:
+          $ref: "#/components/schemas/PostStatus"
+        scheduled_for:
+          format: date-time
+          type: string
+          nullable: true
+        published_at:
+          format: date-time
+          type: string
+          nullable: true
+        metadata:
+          additionalProperties: true
+          type: object
+        publish_attempts:
+          type: integer
+        last_error:
+          type: string
+          nullable: true
+        created_at:
+          format: date-time
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+    ApiKey:
+      example:
+        last_used_at: 2000-01-23T04:56:07.000+00:00
+        rate_limit: 0
+        expires_at: 2000-01-23T04:56:07.000+00:00
+        is_active: true
+        key_prefix: key_prefix
+        name: name
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        scopes:
+        - read
+        - read
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+        key_prefix:
+          description: First 12 characters of the key (e.g. bemo_XXXXXXX)
+          type: string
+        scopes:
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+          type: array
+        rate_limit:
+          type: integer
+        last_used_at:
+          format: date-time
+          type: string
+          nullable: true
+        expires_at:
+          format: date-time
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          format: date-time
+          type: string
+    ApiKeyCreated:
+      description: Returned only at creation time (includes the full key)
+      example:
+        key_prefix: key_prefix
+        name: name
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        scopes:
+        - read
+        - read
+        key: key
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          type: string
+        key_prefix:
+          type: string
+        scopes:
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+          type: array
+        key:
+          description: The full API key. Only shown once at creation.
+          type: string
+        created_at:
+          format: date-time
+          type: string
+    Webhook:
+      example:
+        is_active: true
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        url: https://openapi-generator.tech
+        events:
+        - post.published
+        - post.published
+      properties:
+        id:
+          format: uuid
+          type: string
+        url:
+          format: uri
+          type: string
+        events:
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+          type: array
+        is_active:
+          type: boolean
+        created_at:
+          format: date-time
+          type: string
+    WebhookCreated:
+      description: Returned only at creation time (includes the signing secret)
+      example:
+        is_active: true
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        secret: secret
+        url: https://openapi-generator.tech
+        events:
+        - post.published
+        - post.published
+      properties:
+        id:
+          format: uuid
+          type: string
+        url:
+          format: uri
+          type: string
+        events:
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+          type: array
+        is_active:
+          type: boolean
+        secret:
+          description: HMAC-SHA256 signing secret. Only shown once at creation.
+          type: string
+        created_at:
+          format: date-time
+          type: string
+    UploadedMedia:
+      example:
+        size: 0
+        type: image
+        url: https://openapi-generator.tech
+      properties:
+        url:
+          description: Public CDN URL (https://media.bemo.dev/...)
+          format: uri
+          type: string
+        type:
+          $ref: "#/components/schemas/MediaType"
+        size:
+          description: File size in bytes
+          type: integer
+    getRoot_200_response:
+      example:
+        name: Bemo API
+        version: 0.1.0
+        status: ok
+      properties:
+        name:
+          example: Bemo API
+          type: string
+        version:
+          example: 0.1.0
+          type: string
+        status:
+          example: ok
+          type: string
+    getHealth_200_response:
+      example:
+        status: ok
+      properties:
+        status:
+          example: ok
+          type: string
+    signup_request:
+      properties:
+        email:
+          format: email
+          type: string
+        password:
+          minLength: 6
+          type: string
+        name:
+          type: string
+      required:
+      - email
+      - password
+    signup_201_response:
+      example:
+        session:
+          access_token: access_token
+          refresh_token: refresh_token
+          token_type: bearer
+          expires_in: 0
+        user:
+          name: name
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          plan: free
+          email: email
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        session:
+          $ref: "#/components/schemas/Session"
+    login_request:
+      properties:
+        email:
+          format: email
+          type: string
+        password:
+          type: string
+      required:
+      - email
+      - password
+    refreshToken_request:
+      properties:
+        refresh_token:
+          type: string
+      required:
+      - refresh_token
+    refreshToken_200_response:
+      example:
+        session:
+          access_token: access_token
+          refresh_token: refresh_token
+          token_type: bearer
+          expires_in: 0
+      properties:
+        session:
+          $ref: "#/components/schemas/Session"
+    listConnectedAccounts_200_response:
+      example:
+        pagination:
+          total: 42
+          pages: 3
+          limit: 20
+          page: 1
+        data:
+        - metadata:
+            key: ""
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          external_id: external_id
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          label: label
+        - metadata:
+            key: ""
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          external_id: external_id
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          label: label
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/ConnectedAccount"
+          type: array
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    createConnectedAccount_request:
+      properties:
+        external_id:
+          description: Your unique identifier for this connected account
+          maxLength: 255
+          minLength: 1
+          type: string
+        label:
+          maxLength: 255
+          type: string
+        metadata:
+          additionalProperties: true
+          type: object
+      required:
+      - external_id
+    createConnectedAccount_201_response:
+      example:
+        data:
+          metadata:
+            key: ""
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          external_id: external_id
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          label: label
+      properties:
+        data:
+          $ref: "#/components/schemas/ConnectedAccount"
+    getConnectedAccount_200_response:
+      example:
+        data:
+          social_accounts:
+          - is_active: true
+            avatar_url: https://openapi-generator.tech
+            connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            created_at: 2000-01-23T04:56:07.000+00:00
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            display_name: display_name
+            platform: twitter
+            platform_user_id: platform_user_id
+            username: username
+          - is_active: true
+            avatar_url: https://openapi-generator.tech
+            connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            created_at: 2000-01-23T04:56:07.000+00:00
+            id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            display_name: display_name
+            platform: twitter
+            platform_user_id: platform_user_id
+            username: username
+          metadata:
+            key: ""
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          external_id: external_id
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          label: label
+      properties:
+        data:
+          $ref: "#/components/schemas/ConnectedAccountWithSocials"
+    updateConnectedAccount_request:
+      properties:
+        label:
+          maxLength: 255
+          type: string
+        metadata:
+          additionalProperties: true
+          type: object
+    deleteConnectedAccount_200_response:
+      example:
+        message: Connected account deleted
+      properties:
+        message:
+          example: Connected account deleted
+          type: string
+    listSocialAccounts_200_response:
+      example:
+        data:
+        - is_active: true
+          avatar_url: https://openapi-generator.tech
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          display_name: display_name
+          platform: twitter
+          platform_user_id: platform_user_id
+          username: username
+        - is_active: true
+          avatar_url: https://openapi-generator.tech
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          display_name: display_name
+          platform: twitter
+          platform_user_id: platform_user_id
+          username: username
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/SocialAccount"
+          type: array
+    disconnectSocialAccount_200_response:
+      example:
+        message: Social account disconnected
+      properties:
+        message:
+          example: Social account disconnected
+          type: string
+    connectTwitter_200_response:
+      example:
+        authUrl: https://openapi-generator.tech
+      properties:
+        authUrl:
+          description: Redirect the user to this URL to authorize
+          format: uri
+          type: string
+    connectInstagram_200_response:
+      example:
+        authUrl: https://openapi-generator.tech
+      properties:
+        authUrl:
+          format: uri
+          type: string
+    listPosts_200_response:
+      example:
+        pagination:
+          total: 42
+          pages: 3
+          limit: 20
+          page: 1
+        data:
+        - media_items:
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          metadata:
+            key: ""
+          publish_attempts: 0
+          scheduled_for: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          content: content
+          social_accounts:
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          user_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          last_error: last_error
+          published_at: 2000-01-23T04:56:07.000+00:00
+          status: draft
+        - media_items:
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          metadata:
+            key: ""
+          publish_attempts: 0
+          scheduled_for: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          content: content
+          social_accounts:
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          user_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          last_error: last_error
+          published_at: 2000-01-23T04:56:07.000+00:00
+          status: draft
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/Post"
+          type: array
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    createPost_request:
+      properties:
+        connected_account_id:
+          description: Connected account that owns this post
+          format: uuid
+          type: string
+        content:
+          description: Post text content
+          maxLength: 63206
+          minLength: 1
+          type: string
+        mediaItems:
+          description: Media attachments (upload via /v1/media first)
+          items:
+            $ref: "#/components/schemas/MediaItem"
+          type: array
+        social_account_ids:
+          description: Social accounts to publish to
+          items:
+            format: uuid
+            type: string
+          minItems: 1
+          type: array
+        scheduledFor:
+          description: ISO 8601 datetime to schedule publishing. Omit for draft.
+          format: date-time
+          type: string
+        metadata:
+          additionalProperties: true
+          type: object
+      required:
+      - connected_account_id
+      - content
+      - social_account_ids
+    createPost_201_response:
+      example:
+        data:
+          media_items:
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          metadata:
+            key: ""
+          publish_attempts: 0
+          scheduled_for: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          content: content
+          social_accounts:
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          user_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          last_error: last_error
+          published_at: 2000-01-23T04:56:07.000+00:00
+          status: draft
+      properties:
+        data:
+          $ref: "#/components/schemas/Post"
+    updatePost_request:
+      properties:
+        content:
+          maxLength: 63206
+          minLength: 1
+          type: string
+        mediaItems:
+          items:
+            $ref: "#/components/schemas/MediaItem"
+          type: array
+        social_account_ids:
+          items:
+            format: uuid
+            type: string
+          minItems: 1
+          type: array
+        scheduledFor:
+          format: date-time
+          type: string
+        metadata:
+          additionalProperties: true
+          type: object
+    deletePost_200_response:
+      example:
+        message: Post deleted
+      properties:
+        message:
+          example: Post deleted
+          type: string
+    publishPost_200_response:
+      example:
+        data:
+          media_items:
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          - thumbnail: https://openapi-generator.tech
+            type: image
+            url: https://openapi-generator.tech
+          metadata:
+            key: ""
+          publish_attempts: 0
+          scheduled_for: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          content: content
+          social_accounts:
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          - socialAccountId: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+            error: error
+            platform: twitter
+            platformPostId: platformPostId
+            status: pending
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          user_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          connected_account_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          last_error: last_error
+          published_at: 2000-01-23T04:56:07.000+00:00
+          status: draft
+        message: Post queued for immediate publishing
+      properties:
+        data:
+          $ref: "#/components/schemas/Post"
+        message:
+          example: Post queued for immediate publishing
+          type: string
+    uploadMedia_request:
+      properties:
+        file:
+          description: The media file to upload
+          format: binary
+          type: string
+      required:
+      - file
+    uploadMedia_200_response:
+      example:
+        data:
+          size: 0
+          type: image
+          url: https://openapi-generator.tech
+      properties:
+        data:
+          $ref: "#/components/schemas/UploadedMedia"
+    listApiKeys_200_response:
+      example:
+        data:
+        - last_used_at: 2000-01-23T04:56:07.000+00:00
+          rate_limit: 0
+          expires_at: 2000-01-23T04:56:07.000+00:00
+          is_active: true
+          key_prefix: key_prefix
+          name: name
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          scopes:
+          - read
+          - read
+        - last_used_at: 2000-01-23T04:56:07.000+00:00
+          rate_limit: 0
+          expires_at: 2000-01-23T04:56:07.000+00:00
+          is_active: true
+          key_prefix: key_prefix
+          name: name
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          scopes:
+          - read
+          - read
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/ApiKey"
+          type: array
+    createApiKey_request:
+      properties:
+        name:
+          description: A friendly name for this key
+          maxLength: 100
+          minLength: 1
+          type: string
+        scopes:
+          default:
+          - read
+          - write
+          description: Permission scopes for the key
+          items:
+            $ref: "#/components/schemas/ApiKeyScope"
+          type: array
+        expiresAt:
+          description: Optional expiration date
+          format: date-time
+          type: string
+      required:
+      - name
+    createApiKey_201_response:
+      example:
+        data:
+          key_prefix: key_prefix
+          name: name
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          scopes:
+          - read
+          - read
+          key: key
+      properties:
+        data:
+          $ref: "#/components/schemas/ApiKeyCreated"
+    revokeApiKey_200_response:
+      example:
+        message: API key revoked
+      properties:
+        message:
+          example: API key revoked
+          type: string
+    listWebhooks_200_response:
+      example:
+        data:
+        - is_active: true
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          url: https://openapi-generator.tech
+          events:
+          - post.published
+          - post.published
+        - is_active: true
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          url: https://openapi-generator.tech
+          events:
+          - post.published
+          - post.published
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/Webhook"
+          type: array
+    createWebhook_request:
+      properties:
+        url:
+          description: HTTPS URL to receive webhook payloads
+          format: uri
+          type: string
+        events:
+          description: Events to subscribe to
+          items:
+            $ref: "#/components/schemas/WebhookEventType"
+          minItems: 1
+          type: array
+      required:
+      - events
+      - url
+    createWebhook_201_response:
+      example:
+        data:
+          is_active: true
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          secret: secret
+          url: https://openapi-generator.tech
+          events:
+          - post.published
+          - post.published
+      properties:
+        data:
+          $ref: "#/components/schemas/WebhookCreated"
+    deleteWebhook_200_response:
+      example:
+        message: Webhook deleted
+      properties:
+        message:
+          example: Webhook deleted
+          type: string
+  securitySchemes:
+    bearerAuth:
+      description: |
+        Supports two token types:
+        - **API Key**: `bemo_` prefix + 40 alphanumeric characters
+        - **Session Token**: Supabase Auth JWT from login/signup
+      scheme: bearer
+      type: http
+

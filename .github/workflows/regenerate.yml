@@ -1,0 +1,66 @@
+# Auto-regenerates this SDK when the Bemo API OpenAPI spec changes.
+name: Regenerate SDK
+
+on:
+  repository_dispatch:
+    types: [openapi-updated]
+  workflow_dispatch:
+
+concurrency:
+  group: regenerate-sdk
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Regenerate from OpenAPI
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Fetch latest OpenAPI spec
+        run: curl -f -o openapi.yaml https://bemo.com/openapi.yaml
+
+      - name: Generate SDK
+        run: |
+          npx --yes @openapitools/openapi-generator-cli generate \
+            -i openapi.yaml \
+            -g java \
+            -o . \
+            --skip-validate-spec \
+            --additional-properties=groupId=dev.bemo,artifactId=bemo-sdk,apiPackage=dev.bemo.api,modelPackage=dev.bemo.model,invokerPackage=dev.bemo,library=native,useJakartaEe=true
+          rm -f openapi.yaml
+
+      - name: Check for changes
+        id: changes
+        run: |
+          git add -A
+          if git diff --staged --quiet; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Bump version and commit
+        if: steps.changes.outputs.has_changes == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+          IFS='.' read -ra V <<< "${LATEST_TAG#v}"
+          NEW="v${V[0]}.${V[1]}.$((V[2]+1))"
+
+          git add -A
+          git commit -m "chore: regenerate from OpenAPI spec ($NEW)"
+          git tag "$NEW"
+          git push && git push --tags
